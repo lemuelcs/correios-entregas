@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Tevunia/tevunia-platform/main/packages/catalogo/esquemas/tevunia.v1.schema.json
+# Descritor do Correios-entregas (#82, 82/task_17, ADR-014). Só fatos; nenhum valor de segredo.
+# Repositório da conta pessoal (lemuelcs). O estágio (construcao) é INCERTO no cadastro: o site de dev responde em público; o dono confirma.
+versao: 1
+produto:
+  id: correios
+  nome: Correios
+  tipo: produto
+  estagio: construcao
+  perfil: web
+  plataformas:
+    - web
+  conta: pessoal
+  repositorios:
+    - nome: lemuelcs/correios-entregas
+      primario: true
+ambientes:
+  dev:
+    dominio: correiosdev.com
+    saude: https://correiosdev.com/health
+ci:
+  runners:
+    - ubuntu-latest
+servicos_consumidos:
+  - prosio-broker
+# Desvios conhecidos da matriz da T-0002. Sem `adr`, o catálogo mostra "desvio sem ADR".
+desvios:
+  - tema: Express 4, Zod 3, Prisma 6, TypeScript 5 e Jest 29
+    descricao: A T-0002 manda migrar Express 4 (fim de suporte em 01/10/2026), Zod 3, Prisma 6 e Jest.
+  - tema: Autenticação por JWT próprio
+    descricao: JWT com refresh rotativo e bcryptjs em backend/src/modules/auth; a T-0008 manda Better Auth.
+  - tema: Zustand e axios no web, sem TanStack Query
+    descricao: Estado e requisições do web fora da T-0024 (TanStack Query 5).
+# Conjunto padrão v1 (BR-20), um modo por componente. Fonte: cadastro/componentes/matriz.yaml da carga de 08/12/2026.
+adocao:
+  design:
+    modo: proprio
+    nota: Tailwind + Zustand
+  ui:
+    modo: proprio
+    nota: Layout de gestão
+  conta:
+    modo: proprio
+  login:
+    modo: proprio
+    nota: JWT + refresh rotativo; segredo padrão
+  ia:
+    modo: proprio
+    nota: AI SDK + Gemini, sem custo medido
+  credenciais:
+    modo: proprio
+    nota: cripto.ts
+  presets:
+    modo: proprio
+  workflows:
+    modo: proprio
+    nota: ubuntu-latest + Betterleaks
+  create:
+    modo: nao_se_aplica
+    nota: O gerador cria produtos novos; o que já existe não o adota (ADR-004, sem sincronização de gabarito).
+  skill:
+    modo: nao_se_aplica
+    nota: A skill novo-produto serve a quem nasce; o que já existe não a adota.
+  paygate:
+    modo: nao_se_aplica
+  broker:
+    modo: adotado
+    nota: Cliente do Prosio + proxy do ms-whatsapp
+  custos:
+    modo: pendente
+    nota: O custo do produto entra no Tevunia · Custos pelo @tevunia/ia e pela ingestão (#40); ainda não ligado.
+  financeiro:
+    modo: nao_se_aplica
+    nota: O produto não tem contas a pagar e a receber próprias.
+  cofre:
+    modo: pendente
+    nota: Aguarda a etapa do cofre de segredos na ordem aprovada (#47, cadastro/fornecedores.yaml).
+versoes:
+  esquema: nenhum
+documentos:
+  extras:
+    - titulo: Migração do módulo de comunicação
+      caminho: docs/MODULO_COMUNICACAO_MIGRACAO.md
+    - titulo: Leia-me
+      caminho: README.md
+artefatos:
+  - tipo: prototipo
+    titulo: "Correios Entregas: protótipo (app do carteiro e distritos)"
+    url: https://claude.ai/artifact/T3HneV28vRrr9cKPbTKbFV
+  - tipo: auditoria
+    titulo: Auditoria do código do correios-entregas (30/09/2026)
+    url: https://claude.ai/artifact/CLW4pmrMRtsTCUTXetwF5r
