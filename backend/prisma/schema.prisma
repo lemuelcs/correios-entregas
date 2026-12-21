@@ -999,3 +999,65 @@ model WebhookRecebido {
 
   @@map("webhooks_recebidos")
 }
+
+// ——— Razão do @tevunia/ia (ADR-009), gravado pelo pacote e entregue ao Tevunia · Custos ———
+// Sem leitura pelo código de domínio. Espelha a migração 20261221100000_ia_ledger; não há campo de prompt nem de resposta.
+
+model IaLedger {
+  id                 String   @id @db.Uuid
+  requestId          String   @map("request_id")
+  attempt            Int
+  kind               String
+  product            String
+  env                String
+  fn                 String
+  feature            String?
+  attributed         Boolean
+  tenantHash         String?  @map("tenant_hash")
+  userHash           String   @map("user_hash")
+  hmacVersion        Int      @map("hmac_version")
+  provider           String
+  platform           String
+  accountRef         String?  @map("account_ref")
+  model              String
+  sku                String
+  unit               String
+  inputTokens        BigInt   @default(0) @map("input_tokens")
+  outputTokens       BigInt   @default(0) @map("output_tokens")
+  cacheReadTokens    BigInt   @default(0) @map("cache_read_tokens")
+  cacheWrite5mTokens BigInt   @default(0) @map("cache_write_5m_tokens")
+  cacheWrite1hTokens BigInt   @default(0) @map("cache_write_1h_tokens")
+  quantity           Decimal  @default(0) @db.Decimal(18, 4)
+  costMicroUsd       BigInt?  @map("cost_micro_usd")
+  costStatus         String   @map("cost_status")
+  chargeCategory     String   @map("charge_category")
+  priceVersion       String?  @map("price_version")
+  status             String
+  errorClass         String?  @map("error_class")
+  errorCode          String?  @map("error_code")
+  failoverFrom       String?  @map("failover_from")
+  failoverFromModel  String?  @map("failover_from_model")
+  latencyMs          Int      @map("latency_ms")
+  occurredAt         DateTime @map("occurred_at") @db.Timestamptz(6)
+  source             String
+  sdkVersion         String   @map("sdk_version")
+  custosSentAt       DateTime? @map("custos_sent_at") @db.Timestamptz(6)
+  custosStatus       String?  @map("custos_status")
+
+  @@index([occurredAt, id], map: "ia_ledger_pending_idx")
+  @@index([occurredAt], map: "ia_ledger_occurred_idx")
+  @@map("ia_ledger")
+}
+
+model IaLedgerErasure {
+  id            String    @id @db.Uuid
+  clientKind    String    @map("client_kind")
+  clients       Json
+  unexported    Json      @default("[]")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  custosSentAt  DateTime? @map("custos_sent_at") @db.Timestamptz(6)
+  custosStatus  String?   @map("custos_status")
+
+  @@index([createdAt, id], map: "ia_ledger_erasure_pending_idx")
+  @@map("ia_ledger_erasure")
+}

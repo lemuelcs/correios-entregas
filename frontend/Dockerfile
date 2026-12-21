@@ -2,11 +2,16 @@ FROM node:22-bookworm-slim AS build
 
 WORKDIR /app
 
-COPY package.json package-lock.json turbo.json ./
+COPY .npmrc package.json package-lock.json turbo.json ./
 COPY frontend/package.json frontend/package.json
 COPY backend/package.json backend/package.json
 
-RUN npm ci
+# O `@tevunia/ia` é um pacote privado no GitHub Packages (ADR-0153). O `.npmrc` só nomeia o
+# registro; o token entra como segredo do BuildKit, só neste comando:
+#   NPM_TOKEN=... docker build --secret id=npm_token,env=NPM_TOKEN .
+RUN --mount=type=secret,id=npm_token,required=true \
+  export NPM_TOKEN="$(cat /run/secrets/npm_token)" \
+  && npm ci
 
 COPY frontend ./frontend
 

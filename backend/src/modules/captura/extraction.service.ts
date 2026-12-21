@@ -1,7 +1,8 @@
 /**
  * Extração dos campos livres do rótulo com um modelo de visão (ADR-008).
  *
- * `GeminiLabelExtractor` usa o AI SDK (`generateObject`) com um schema zod que só
+ * `GeminiLabelExtractor` usa o AI SDK (`generateObject`), com o modelo do `@tevunia/ia`
+ * (alias `captura.rotulo.extracao`, Gemini no catálogo), e um schema zod que só
  * contém os campos pedidos, cada um `{ valor, duvida, motivo }`. Timeout de 15 s,
  * sem retry. Uma pós-validação força `duvida` quando o valor tem caractere fora do
  * alfabeto esperado. Erro ou timeout → `ExtracaoIndisponivel`.
@@ -16,7 +17,9 @@ import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import logger from '../../shared/utils/logger';
-import { NOMES_CAMPOS, type Campo, type CamposLidos, type LabelExtractor, type NomeCampo, type UsoLlm } from './captura.types';
+import { FUNCAO_ROTULO } from '../../shared/ia/catalogo';
+import type { CorreiosIa } from '../../shared/ia/instancia';
+import { NOMES_CAMPOS, type Campo, type CamposLidos, type ContextoIa, type LabelExtractor, type NomeCampo, type UsoLlm } from './captura.types';
 
 export const TIMEOUT_EXTRACAO_MS = 15_000;
 export const MODELO_PADRAO = 'gemini-3.1-flash-lite';
@@ -124,11 +127,13 @@ export type GenerateObjectFn = (args: GenerateObjectArgs) => Promise<{
 export interface GeminiLabelExtractorDeps {
   /** Injetável nos testes; o padrão carrega `ai` sob demanda. */
   generateObject?: GenerateObjectFn;
-  /** Modelo do AI SDK; o padrão cria `google(CAPTURA_AI_MODEL)` com `CAPTURA_AI_API_KEY`. */
+  /** Modelo do AI SDK pronto (testes). Sem ele, o modelo sai do `@tevunia/ia` (catálogo, alias `captura.rotulo.extracao`). */
   model?: unknown;
-  modelId?: string;
+  /** Só a chave da leitura (`CAPTURA_AI_API_KEY`); a fábrica do Gemini usa esta chave. */
   apiKey?: string;
   timeoutMs?: number;
+  /** Instância do `@tevunia/ia`; padrão: a do processo. */
+  ia?: CorreiosIa;
 }
 
 export class GeminiLabelExtractor implements LabelExtractor {
@@ -138,21 +143,34 @@ export class GeminiLabelExtractor implements LabelExtractor {
     this.timeoutMs = deps.timeoutMs ?? TIMEOUT_EXTRACAO_MS;
   }
 
-  private async carregar(): Promise<{ generateObject: GenerateObjectFn; model: unknown }> {
+  private async carregar(contexto?: ContextoIa): Promise<{ generateObject: GenerateObjectFn; model: unknown }> {
     const generateObject = this.deps.generateObject ?? ((await import('ai')).generateObject as unknown as GenerateObjectFn);
     let model = this.deps.model;
     if (!model) {
       const apiKey = this.deps.apiKey ?? process.env.CAPTURA_AI_API_KEY;
       if (!apiKey) throw new ExtracaoIndisponivel('sem_chave');
+      // Carregado sob demanda: o pacote `@tevunia/ia` (ESM) só sobe quando a leitura usa o catálogo.
+      const ia = this.deps.ia?.ia ?? (await import('../../shared/ia/instancia')).iaDoProcesso().ia;
+      const { iaModel } = await import('@tevunia/ia/ai-sdk');
       const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
-      model = createGoogleGenerativeAI({ apiKey })(this.deps.modelId ?? process.env.CAPTURA_AI_MODEL ?? MODELO_PADRAO);
+      const fabrica = createGoogleGenerativeAI({ apiKey });
+      model = iaModel(
+        ia,
+        { fn: FUNCAO_ROTULO, tenant: contexto?.tenant ?? null, user: contexto?.user ?? 'system', feature: 'captura' },
+        { 'ai-studio': (id: string) => fabrica(id) },
+      );
     }
     return { generateObject, model };
   }
 
-  async extract(jpeg: Buffer, pedir: Array<keyof CamposLidos>, signal: AbortSignal): Promise<{ campos: Partial<CamposLidos>; uso: UsoLlm }> {
+  async extract(
+    jpeg: Buffer,
+    pedir: Array<keyof CamposLidos>,
+    signal: AbortSignal,
+    contexto?: ContextoIa,
+  ): Promise<{ campos: Partial<CamposLidos>; uso: UsoLlm }> {
     if (pedir.length === 0) return { campos: {}, uso: { inputTokens: 0, outputTokens: 0 } };
-    const { generateObject, model } = await this.carregar();
+    const { generateObject, model } = await this.carregar(contexto);
 
     const ctrl = new AbortController();
     const abortar = () => ctrl.abort();
@@ -315,5 +333,5 @@ export class FakeLabelExtractor implements LabelExtractor {
 export function criarLabelExtractor(env: NodeJS.ProcessEnv = process.env): LabelExtractor {
   const provedor = (env.CAPTURA_AI_PROVIDER ?? 'google').trim().toLowerCase();
   if (provedor === 'fake') return new FakeLabelExtractor();
-  return new GeminiLabelExtractor({ apiKey: env.CAPTURA_AI_API_KEY, modelId: env.CAPTURA_AI_MODEL || undefined });
+  return new GeminiLabelExtractor({ apiKey: env.CAPTURA_AI_API_KEY });
 }

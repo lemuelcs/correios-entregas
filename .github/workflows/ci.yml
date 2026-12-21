@@ -62,6 +62,8 @@ jobs:
       # --ignore-scripts: mitigação de supply chain (postinstall de dependência
       # não executa código no runner), mesmo padrão ADR-0026 do dokimo.
       - name: Install dependencies
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci --ignore-scripts
 
       - name: Prisma generate
@@ -124,6 +126,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci --ignore-scripts
 
       - name: Prisma generate
@@ -183,6 +187,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci --ignore-scripts
 
       - name: Prisma generate
