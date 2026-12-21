@@ -53,6 +53,9 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      # `@tevunia/ia` vem do GitHub Packages: o token de leitura é um segredo do BuildKit (NPM_TOKEN no ambiente).
+      secrets:
+        - npm_token
     container_name: correiosentrega-backend
     restart: unless-stopped
     mem_limit: 256m
@@ -113,6 +116,12 @@ services:
       CAPTURA_AI_PROVIDER: ${CORREIOS_CAPTURA_AI_PROVIDER:-google}
       CAPTURA_AI_MODEL: ${CORREIOS_CAPTURA_AI_MODEL:-gemini-3.1-flash-lite}
       CAPTURA_AI_API_KEY: ${CORREIOS_CAPTURA_AI_API_KEY:-}
+      # Tevunia · Custos (@tevunia/ia): entrega do razão e saúde das chaves. Vazio = entrega desligada.
+      CUSTOS_AMBIENTE: ${CUSTOS_AMBIENTE:-dev}
+      CUSTOS_URL: ${CUSTOS_URL:-}
+      CUSTOS_INGEST_TOKEN: ${CUSTOS_INGEST_TOKEN:-}
+      IA_HMAC_SECRET_V1: ${IA_HMAC_SECRET_V1:-}
+      IA_MONITOR_TOKEN: ${IA_MONITOR_TOKEN:-}
       FOTO_RETENCAO_DIAS_APOS_FIM: ${CORREIOS_FOTO_RETENCAO_DIAS_APOS_FIM:-30}
       FOTO_RETENCAO_MAX_DIAS: ${CORREIOS_FOTO_RETENCAO_MAX_DIAS:-90}
       APP_URL: http://backend:3002
@@ -283,3 +292,8 @@ networks:
   dev-internal:
     external: true
     name: dev-internal
+
+# Token de leitura do GitHub Packages (@tevunia/ia), só para o build: NPM_TOKEN no ambiente de quem constrói.
+secrets:
+  npm_token:
+    environment: NPM_TOKEN

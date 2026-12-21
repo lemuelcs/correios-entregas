@@ -6,11 +6,16 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
-COPY package.json package-lock.json turbo.json ./
+COPY .npmrc package.json package-lock.json turbo.json ./
 COPY backend/package.json backend/package.json
 COPY frontend/package.json frontend/package.json
 
-RUN npm ci
+# O `@tevunia/ia` é um pacote privado no GitHub Packages (ADR-0153). O `.npmrc` só nomeia o
+# registro; o token entra como segredo do BuildKit, só neste comando:
+#   NPM_TOKEN=... docker build --secret id=npm_token,env=NPM_TOKEN .
+RUN --mount=type=secret,id=npm_token,required=true \
+  export NPM_TOKEN="$(cat /run/secrets/npm_token)" \
+  && npm ci
 
 COPY backend ./backend
 
@@ -26,11 +31,13 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*
 
-COPY package.json package-lock.json turbo.json ./
+COPY .npmrc package.json package-lock.json turbo.json ./
 COPY backend/package.json backend/package.json
 COPY frontend/package.json frontend/package.json
 
-RUN npm ci --omit=dev
+RUN --mount=type=secret,id=npm_token,required=true \
+  export NPM_TOKEN="$(cat /run/secrets/npm_token)" \
+  && npm ci --omit=dev
 
 COPY --from=build /app/backend/dist ./backend/dist
 COPY --from=build /app/backend/prisma ./backend/prisma

@@ -164,7 +164,7 @@ export class CapturaService {
       let llm: Partial<CamposLidos> | null = null;
       let uso = { inputTokens: 0, outputTokens: 0 };
       try {
-        const r = await medir('llm', () => extractor.extract(jpeg, pedir, new AbortController().signal));
+        const r = await medir('llm', () => extractor.extract(jpeg, pedir, new AbortController().signal, { tenant: carteiro.unidadeId, user: carteiro.usuarioId }));
         llm = r.campos;
         uso = r.uso;
       } catch (err) {

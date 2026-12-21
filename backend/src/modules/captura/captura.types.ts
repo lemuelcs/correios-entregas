@@ -74,11 +74,18 @@ export interface UsoLlm {
   outputTokens: number;
 }
 
+/** Quem chama a IA, para as etiquetas do `@tevunia/ia` (tenant = unidade; user = usuário do carteiro). */
+export interface ContextoIa {
+  tenant: string | null;
+  user: string;
+}
+
 export interface LabelExtractor {
   extract(
     jpeg: Buffer,
     pedir: Array<keyof CamposLidos>,
     signal: AbortSignal,
+    contexto?: ContextoIa,
   ): Promise<{ campos: Partial<CamposLidos>; uso: UsoLlm }>;
 }
 

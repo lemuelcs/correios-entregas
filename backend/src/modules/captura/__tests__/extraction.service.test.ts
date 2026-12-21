@@ -85,3 +85,32 @@ describe('FakeLabelExtractor', () => {
     expect(fake.chamadas).toBe(1);
   });
 });
+
+describe('GeminiLabelExtractor com o @tevunia/ia', () => {
+  // O provedor real do Google é ESM e não entra nas suítes: a fábrica é falsa (nenhuma chamada paga).
+  jest.mock('@ai-sdk/google', () => ({
+    createGoogleGenerativeAI: () => (id: string) => ({ specificationVersion: 'v4', provider: 'falso', modelId: id, doGenerate: async () => ({}) }),
+  }));
+
+  it('sem modelo injetado, o modelo sai do catálogo (iaModel) e a chamada leva o contexto', async () => {
+    const { mkdtempSync } = await import('fs');
+    const os = await import('os');
+    const { criarIaDoCorreios } = await import('../../../shared/ia/instancia');
+    const ia = criarIaDoCorreios(
+      { JWT_SECRET: 'x'.repeat(40), CAPTURA_AI_API_KEY: 'chave-de-teste', IA_STATE_DIR: mkdtempSync(path.join(os.tmpdir(), 'ext-ia-')) },
+      { ledger: { insert: async () => undefined, claimPending: async () => [], markDelivered: async () => undefined } },
+    );
+    const gen = gerador({ nome: { valor: 'ALINE RODRIGUES', duvida: false } });
+    try {
+      const r = await new GeminiLabelExtractor({ generateObject: gen, ia, apiKey: 'chave-de-teste' }).extract(JPEG, ['nome'], sinal(), {
+        tenant: 'unidade-1',
+        user: 'usuario-1',
+      });
+      expect(r.campos.nome?.valor).toBe('ALINE RODRIGUES');
+      const model = gen.mock.calls[0][0].model as { doGenerate?: unknown };
+      expect(typeof model.doGenerate).toBe('function');
+    } finally {
+      await ia.fechar();
+    }
+  });
+});

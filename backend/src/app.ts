@@ -48,6 +48,19 @@ app.get('/health', (_req, res) => {
 
 app.get('/metrics', metricsHandler);
 
+// Saúde das chaves de IA (`@tevunia/ia`). Sem `IA_MONITOR_TOKEN` (ou com outro), só {ok}.
+// Carregado sob demanda: o pacote é ESM e não precisa subir para as demais rotas.
+app.get('/saude/ia', async (req, res, next) => {
+  try {
+    const { iaDoProcesso } = await import('./shared/ia/instancia');
+    const { randomUUID } = await import('crypto');
+    const { status, body } = await iaDoProcesso().saude.handler(process.env.IA_MONITOR_TOKEN || randomUUID())(req);
+    res.status(status).json(body);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // SSE endpoint
 app.get('/events', authenticate, (req, res) => {
   const unidadeId = req.user?.unidadeId;

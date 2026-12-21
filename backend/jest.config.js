@@ -10,13 +10,15 @@
  */
 // Só transpila (isolatedModules): a checagem de tipos é do `tsc --noEmit -p backend`,
 // que cobre src/ inteiro com strict. Mais rápido e mais leve em memória.
-const tsJest = ['ts-jest', { tsconfig: { esModuleInterop: true, isolatedModules: true } }];
+const tsJest = ['ts-jest', { tsconfig: { esModuleInterop: true, isolatedModules: true, allowJs: true } }];
 
 const base = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   roots: ['<rootDir>/src'],
-  transform: { '^.+\\.ts$': tsJest },
+  transform: { '^.+\\.[jt]s$': tsJest },
+  // `@tevunia/ia` é ESM puro (dist/*.js): é transpilado para CJS pelo ts-jest; o resto de node_modules fica de fora.
+  transformIgnorePatterns: ['/node_modules/(?!@tevunia/ia/)'],
   clearMocks: true,
 };
 
