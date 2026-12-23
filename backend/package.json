@@ -18,7 +18,7 @@
   "dependencies": {
     "@ai-sdk/google": "^4.0.87",
     "@prisma/client": "^6.7.0",
-    "@tevunia/ia": "^0.3.0",
+    "@tevunia/ia": "^0.4.0",
     "ai": "^7.0.126",
     "axios": "^1.14.0",
     "bcryptjs": "^2.4.3",
