@@ -6,6 +6,7 @@
  *
  * `PACOTEVICIO_API_KEY` liga o provedor; `PACOTEVICIO_URL` troca a origem (testes).
  */
+import { CONSULTAS_MEDIDAS, FN_RASTREIO, medirConsulta } from '../../shared/ia/medidor';
 import logger from '../../shared/utils/logger';
 import { classificarEvento } from './classificacao';
 import { RastreioError, type EventoRastreio, type OpcoesRastreioClient, type RastreioClient, type ResultadoRastreio } from './rastreio.client';
@@ -39,6 +40,15 @@ export class PacoteVicioClient implements RastreioClient {
     if (!chave) throw new RastreioError(503, 'sem_credencial', false);
     const base = (this.opcoes.baseUrl ?? process.env.PACOTEVICIO_URL ?? PACOTEVICIO_URL_PADRAO).replace(/\/+$/, '');
 
+    // Uma consulta HTTP = uma unidade medida (sucesso ou falha); sem credencial não há consulta e nada se mede.
+    const medidor = this.opcoes.medidor ?? medirConsulta;
+    return medidor(
+      { ...CONSULTAS_MEDIDAS.pacoteVicio, fn: FN_RASTREIO, feature: 'rastreio' },
+      () => this.requisitar(codigo, chave, base),
+    );
+  }
+
+  private async requisitar(codigo: string, chave: string, base: string): Promise<ResultadoRastreio | null> {
     let resposta: Response;
     try {
       resposta = await this.fetchFn(`${base}/v1/track/${encodeURIComponent(codigo)}`, {

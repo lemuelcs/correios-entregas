@@ -28,6 +28,8 @@ module.exports = {
     {
       ...base,
       displayName: 'unit',
+      // As consultas HTTP pagas não abrem a instância do `@tevunia/ia` nas suítes (ver `shared/ia/medidor.ts`).
+      setupFiles: ['<rootDir>/src/__tests__/setup/sem-medidor.ts'],
       testMatch: ['**/__tests__/**/*.test.ts'],
       testPathIgnorePatterns: ['/node_modules/', '\\.int\\.test\\.ts$'],
     },
@@ -36,7 +38,7 @@ module.exports = {
       displayName: 'integration',
       testMatch: ['**/__tests__/**/*.int.test.ts'],
       globalSetup: '<rootDir>/src/__tests__/setup/global-setup.ts',
-      setupFiles: ['<rootDir>/src/__tests__/setup/env-integracao.ts'],
+      setupFiles: ['<rootDir>/src/__tests__/setup/env-integracao.ts', '<rootDir>/src/__tests__/setup/sem-medidor.ts'],
     },
   ],
   testTimeout: 10_000,

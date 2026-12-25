@@ -6,6 +6,9 @@
  * alias `captura.rotulo.extracao`, no Gemini (`ai-studio`). Os demais aliases
  * seguem o `*`, que é obrigatório.
  *
+ * As consultas de rastreio (Seu Rastreio, PacoteVicio, CWS) não são de modelo: passam por `ia.meter()` (ver
+ * `medidor.ts`) e não entram no catálogo; as plataformas só constam aqui por serem chamadas pelo produto.
+ *
  * Os SDKs da Anthropic, da OpenAI e do Google Generative AI declarados antes
  * no `package.json` não tinham nenhum `import`; saíram com esta adoção.
  */
@@ -19,7 +22,7 @@ export const FUNCAO_ROTULO = 'captura.rotulo.extracao';
 export const PRAZO_ROTULO_MS = 15_000;
 
 /** As plataformas que o Correios-entregas sabe chamar no `execute`. */
-export const PLATAFORMAS_DO_CORREIOS: Platform[] = ['ai-studio'];
+export const PLATAFORMAS_DO_CORREIOS: Platform[] = ['ai-studio', 'seu-rastreio', 'pacotevicio', 'cws-correios'];
 
 function entrada(fn: string, modelo: string): CatalogEntry {
   return {
