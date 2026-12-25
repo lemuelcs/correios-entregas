@@ -50,6 +50,19 @@ function semDadoPessoal(registros: UsageRecord[]): void {
   for (const proibido of [CODIGO, CEP, TOKEN, 'Destinatário', 'Rua ', 'CPF']) expect(texto).not.toContain(proibido);
 }
 
+/**
+ * Os SKUs de consulta entram na tabela do pacote (0.5.0) SEM tarifa: a consulta respondida tem custo `unknown`, com
+ * valor nulo, nunca zero (o que o dono pagar é o plano contratado, que o pacote não conhece).
+ */
+function semTarifa(registros: UsageRecord[]): void {
+  const respondidas = registros.filter((r) => r.kind === 'call' && r.status === 'ok');
+  expect(respondidas.length).toBeGreaterThan(0);
+  for (const r of respondidas) {
+    expect(r.costStatus).toBe('unknown');
+    expect(r.costMicroUsd).toBeNull();
+  }
+}
+
 describe('Seu Rastreio medido', () => {
   it('sucesso: uma unidade, plataforma e SKU combinados, tags fixas', async () => {
     const { correios, razao, medidor } = criar();
@@ -76,6 +89,7 @@ describe('Seu Rastreio medido', () => {
       userHash: 'system',
       tenantHash: null,
     });
+    semTarifa(razao.registros);
     semDadoPessoal(razao.registros);
   });
 
@@ -152,6 +166,7 @@ describe('PacoteVicio medido', () => {
       ['pacotevicio', 'pacotevicio.query', 'requests', 1, 'ok', FN_RASTREIO],
       ['pacotevicio', 'pacotevicio.query', 'tokens', 0, 'error', FN_RASTREIO],
     ]);
+    semTarifa(razao.registros);
     semDadoPessoal(razao.registros);
   });
 });
@@ -181,6 +196,7 @@ describe('CWS dos Correios medido', () => {
       ['cws-correios', 'cws-correios.query', FN_RASTREIO, 'rastreio', 1, 'ok'],
       ['cws-correios', 'cws-correios.query', FN_CEP, 'cep', 1, 'ok'],
     ]);
+    semTarifa(razao.registros);
     semDadoPessoal(razao.registros);
   });
 
