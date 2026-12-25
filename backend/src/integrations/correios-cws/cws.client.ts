@@ -1,4 +1,5 @@
 import { AppError } from '../../shared/middleware/error-handler.middleware';
+import { CONSULTAS_MEDIDAS, FN_CEP, FN_RASTREIO, medirConsulta, type MedidorDeConsulta } from '../../shared/ia/medidor';
 import { CwsTokenResponse, RastreioResponse, CepResponse } from './cws.types';
 
 const CWS_BASE_URL = process.env.CORREIOS_CWS_URL || 'https://api.correios.com.br';
@@ -10,17 +11,48 @@ const CWS_CARTAO_POSTAGEM = process.env.CORREIOS_CWS_CARTAO_POSTAGEM || '';
 // Token lifetime buffer: renew 5 minutes before actual expiry
 const TOKEN_RENEWAL_BUFFER_MS = 5 * 60 * 1000;
 
-class CwsClient {
+export interface OpcoesCwsClient {
+  baseUrl?: string;
+  username?: string;
+  accessCode?: string;
+  contract?: string;
+  cartaoPostagem?: string;
+  fetch?: typeof fetch;
+  /** Medidor de uso (`@tevunia/ia`); padrão: o do processo. */
+  medidor?: MedidorDeConsulta;
+}
+
+export class CwsClient {
   private baseUrl: string;
+  private username: string;
+  private accessCode: string;
+  private contract: string;
+  private cartaoPostagem: string;
+  private fetchFn: typeof fetch;
+  private medidor: MedidorDeConsulta | undefined;
   private token: string | null = null;
   private tokenExpiresAt: Date | null = null;
 
-  constructor() {
-    this.baseUrl = CWS_BASE_URL;
+  constructor(opcoes: OpcoesCwsClient = {}) {
+    this.baseUrl = opcoes.baseUrl ?? CWS_BASE_URL;
+    this.username = opcoes.username ?? CWS_USERNAME;
+    this.accessCode = opcoes.accessCode ?? CWS_ACCESS_CODE;
+    this.contract = opcoes.contract ?? CWS_CONTRACT;
+    this.cartaoPostagem = opcoes.cartaoPostagem ?? CWS_CARTAO_POSTAGEM;
+    this.fetchFn = opcoes.fetch ?? ((...args) => fetch(...args));
+    this.medidor = opcoes.medidor;
+  }
+
+  /**
+   * UMA consulta HTTP (rastro ou CEP) medida pelo `@tevunia/ia`: sucesso ou falha, uma unidade. O token (`authenticate`)
+   * não é consulta e fica de fora; a falha dele sai antes de qualquer consulta.
+   */
+  private medir<R>(fn: string, feature: string, executar: () => Promise<R>): Promise<R> {
+    return (this.medidor ?? medirConsulta)({ ...CONSULTAS_MEDIDAS.cwsCorreios, fn, feature }, executar);
   }
 
   private assertCredentials(): void {
-    if (!CWS_USERNAME || !CWS_ACCESS_CODE || !CWS_CONTRACT) {
+    if (!this.username || !this.accessCode || !this.contract) {
       throw new AppError(503, 'CWS credentials not configured');
     }
   }
@@ -34,15 +66,15 @@ class CwsClient {
 
     const url = `${this.baseUrl}/token/v1/autentica/contrato`;
 
-    const response = await fetch(url, {
+    const response = await this.fetchFn(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Basic ${Buffer.from(`${CWS_USERNAME}:${CWS_ACCESS_CODE}`).toString('base64')}`,
+        Authorization: `Basic ${Buffer.from(`${this.username}:${this.accessCode}`).toString('base64')}`,
       },
       body: JSON.stringify({
-        numero: CWS_CONTRACT,
-        ...(CWS_CARTAO_POSTAGEM ? { cartaoPostagem: CWS_CARTAO_POSTAGEM } : {}),
+        numero: this.contract,
+        ...(this.cartaoPostagem ? { cartaoPostagem: this.cartaoPostagem } : {}),
       }),
     });
 
@@ -92,24 +124,26 @@ class CwsClient {
 
     const url = `${this.baseUrl}/rastro/v1/objetos/${encodeURIComponent(codigoObjeto)}`;
 
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
+    return this.medir(FN_RASTREIO, 'rastreio', async () => {
+      const response = await this.fetchFn(url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const body = await response.text();
+        throw new AppError(
+          response.status,
+          `CWS rastrear failed for ${codigoObjeto}: ${response.statusText}`,
+          body,
+        );
+      }
+
+      return (await response.json()) as RastreioResponse;
     });
-
-    if (!response.ok) {
-      const body = await response.text();
-      throw new AppError(
-        response.status,
-        `CWS rastrear failed for ${codigoObjeto}: ${response.statusText}`,
-        body,
-      );
-    }
-
-    return (await response.json()) as RastreioResponse;
   }
 
   /**
@@ -122,24 +156,26 @@ class CwsClient {
     const cleanCep = cep.replace(/\D/g, '');
     const url = `${this.baseUrl}/cep/v2/enderecos?cep=${encodeURIComponent(cleanCep)}`;
 
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
+    return this.medir(FN_CEP, 'cep', async () => {
+      const response = await this.fetchFn(url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const body = await response.text();
+        throw new AppError(
+          response.status,
+          `CWS buscarCep failed for ${cep}: ${response.statusText}`,
+          body,
+        );
+      }
+
+      return (await response.json()) as CepResponse;
     });
-
-    if (!response.ok) {
-      const body = await response.text();
-      throw new AppError(
-        response.status,
-        `CWS buscarCep failed for ${cep}: ${response.statusText}`,
-        body,
-      );
-    }
-
-    return (await response.json()) as CepResponse;
   }
 }
 

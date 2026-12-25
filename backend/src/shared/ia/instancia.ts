@@ -109,7 +109,12 @@ export function centralDaIa(env: EnvIa): { centralUrl?: string; token?: string }
 
 /** `accountRef` da credencial configurada (nunca o segredo). */
 function contas(env: EnvIa): Partial<Record<Platform, string>> {
-  return env.CAPTURA_AI_API_KEY ? { 'ai-studio': accountRef(env.CAPTURA_AI_API_KEY) } : {};
+  const refs: Partial<Record<Platform, string>> = {};
+  if (env.CAPTURA_AI_API_KEY) refs['ai-studio'] = accountRef(env.CAPTURA_AI_API_KEY);
+  if (env.SEU_RASTREIO_TOKEN) refs['seu-rastreio'] = accountRef(env.SEU_RASTREIO_TOKEN);
+  if (env.PACOTEVICIO_API_KEY) refs.pacotevicio = accountRef(env.PACOTEVICIO_API_KEY);
+  if (env.CORREIOS_CWS_ACCESS_CODE) refs['cws-correios'] = accountRef(env.CORREIOS_CWS_ACCESS_CODE);
+  return refs;
 }
 
 export function criarIaDoCorreios(env: EnvIa = process.env, opcoes: OpcoesDaIa = {}): CorreiosIa {

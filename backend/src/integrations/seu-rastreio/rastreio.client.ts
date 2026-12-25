@@ -7,6 +7,7 @@
  * `SEU_RASTREIO_URL` troca a origem (padrão `https://seurastreio.com.br`); os
  * testes apontam para o servidor falso.
  */
+import { CONSULTAS_MEDIDAS, FN_RASTREIO, medirConsulta, type MedidorDeConsulta } from '../../shared/ia/medidor';
 import logger from '../../shared/utils/logger';
 import { classificarEvento, VERSAO_PADROES_RASTREIO, type ClassificacaoEvento } from './classificacao';
 
@@ -54,6 +55,8 @@ export interface OpcoesRastreioClient {
   baseUrl?: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
+  /** Medidor de uso (`@tevunia/ia`); padrão: o do processo. */
+  medidor?: MedidorDeConsulta;
 }
 
 function textoOuNull(v: unknown): string | null {
@@ -74,6 +77,15 @@ export class SeuRastreioClient implements RastreioClient {
     if (!token) throw new RastreioError(503, 'sem_credencial', false);
     const base = (this.opcoes.baseUrl ?? process.env.SEU_RASTREIO_URL ?? SEU_RASTREIO_URL_PADRAO).replace(/\/+$/, '');
 
+    // Uma consulta HTTP = uma unidade medida (sucesso ou falha); sem credencial não há consulta e nada se mede.
+    const medidor = this.opcoes.medidor ?? medirConsulta;
+    return medidor(
+      { ...CONSULTAS_MEDIDAS.seuRastreio, fn: FN_RASTREIO, feature: 'rastreio' },
+      () => this.requisitar(codigo, token, base),
+    );
+  }
+
+  private async requisitar(codigo: string, token: string, base: string): Promise<ResultadoRastreio | null> {
     let resposta: Response;
     try {
       resposta = await this.fetchFn(`${base}/api/public/rastreio/${encodeURIComponent(codigo)}`, {
