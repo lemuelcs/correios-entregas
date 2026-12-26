@@ -106,17 +106,23 @@ describe('Shell da área Entregas (auditoria)', () => {
     expect(screen.queryByRole('button', { name: /Abrir em nova aba/ })).not.toBeInTheDocument();
   });
 
-  it('Gestão que abre /entregas/carregar/:id pela URL vê a explicação, não o formulário de envio', async () => {
+  it('Gestão com unidade em foco: a rota é lida com a unidade e o formulário de envio aparece', async () => {
     useAuthStore.setState({ user: GESTOR as never });
     useEntregasContextoStore.setState({ unidadeGestaoId: 'un1' });
-    fetchMock.mockImplementation(async (url) => (url.includes('/gestao/unidades') ? json(200, [{ id: 'un1', nome: 'CDD Taguatinga' }]) : json(404, { error: 'nao_encontrado' })));
+    fetchMock.mockImplementation(async (url) => {
+      if (url.includes('/gestao/unidades')) return json(200, [{ id: 'un1', nome: 'CDD Taguatinga' }]);
+      // Como o backend: a Gestão sem `unidadeId` recebe 400.
+      if (url.includes('/entregas/quadro')) {
+        return url.includes('unidadeId=un1')
+          ? json(200, { data: '2026-09-30', somenteLeitura: false, semDistritos: false, distritos: [{ distritoId: 'd1', codigo: 'D-01', nome: 'Taguatinga Norte', ativo: true, cargaId: null, carteiro: null, semCarteiro: true, status: 'PENDENTE', total: 0, comWhatsapp: 0, porStatus: {}, escalonamentos: 0, liberadoEm: null }] })
+          : json(400, { error: 'unidade_obrigatoria' });
+      }
+      return json(404, { error: 'nao_encontrado' });
+    });
     app('/entregas/carregar/d1');
 
-    expect(await screen.findByRole('heading', { name: 'O carregamento é feito pelo supervisor da unidade' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voltar ao quadro de rotas' })).toHaveAttribute('href', '/entregas/carregar');
-    expect(document.querySelector('input[type="file"]')).toBeNull();
-    expect(screen.queryByRole('tab', { name: 'Enviar planilha' })).not.toBeInTheDocument();
-    expect(fetchMock.mock.calls.some(([u]) => u.includes('/entregas/quadro'))).toBe(false);
+    expect(await screen.findByRole('heading', { name: 'Taguatinga Norte' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Enviar planilha' })).toBeInTheDocument();
   });
 
   it('o supervisor continua vendo o formulário de envio', async () => {

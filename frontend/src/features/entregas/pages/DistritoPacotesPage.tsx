@@ -155,7 +155,6 @@ export function DistritoPacotesPage() {
       .catch(() => { if (ativo) setRastreio({ fase: 'indisponivel', falhas: 0 }); });
     return () => { ativo = false; };
     // `atualizar` muda com o filtro; a consulta é só por entrada na página.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cargaId, unidadeId]);
 
   // Busca aplicada com uma pequena espera, sem uma chamada por tecla.
