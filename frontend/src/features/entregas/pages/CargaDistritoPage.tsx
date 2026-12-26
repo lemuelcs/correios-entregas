@@ -3,8 +3,8 @@
  * CSV/XLSX ou linhas coladas → prévia classificada pelo servidor (nada é
  * gravado) → correção por linha → confirmação.
  *
- * Só o supervisor carrega (a API recusa a Gestão): quem chega aqui pela URL com o
- * papel de Gestão vê a explicação, e não um formulário que falharia ao enviar.
+ * Carregam o supervisor (na própria unidade) e a Gestão, na unidade em foco; a
+ * Gestão sem unidade em foco vê a explicação, e não um formulário que falharia.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -81,7 +81,7 @@ function EdicaoLinha({ linha, aoAplicar, aoCancelar, ocupado }: {
   );
 }
 
-/** Gestão: o carregamento é do supervisor. Com ou sem unidade em foco, a saída é o quadro. */
+/** Gestão sem unidade em foco: pede para escolher. A saída é o quadro. */
 function CargaSoDoSupervisor() {
   const unidadeGestaoId = useEntregasContextoStore((s) => s.unidadeGestaoId);
   return (
@@ -108,6 +108,9 @@ export function CargaDistritoPage() {
 
 function CargaDoSupervisor() {
   const { distritoId = '' } = useParams();
+  // A Gestão lê a rota da unidade em foco (sem `unidadeId` a API responde 400).
+  const unidadeGestaoId = useEntregasContextoStore((s) => s.unidadeGestaoId);
+  const unidadeId = useAuthStore((s) => s.user?.role) === 'GESTAO' ? unidadeGestaoId ?? undefined : undefined;
   const navigate = useNavigate();
   const { previa, origem, processando, iniciar, enviarArquivo, enviarTexto, corrigirLinha, descartarLinha, confirmar, descartarPrevia } = useEntregasCargaStore();
   const [aba, setAba] = useState<Aba>('arquivo');
@@ -123,7 +126,7 @@ function CargaDoSupervisor() {
 
   useEffect(() => {
     let vivo = true;
-    entregasApi.quadro({})
+    entregasApi.quadro({ unidadeId })
       .then((q) => {
         const d = q.distritos.find((x) => x.distritoId === distritoId);
         if (vivo) setCartao(d ?? null);
@@ -133,7 +136,7 @@ function CargaDoSupervisor() {
     return () => {
       vivo = false;
     };
-  }, [distritoId]);
+  }, [distritoId, unidadeId]);
 
   const linhas = useMemo(
     () => [...(previa?.linhas ?? [])].sort((a, b) => ORDEM_SITUACAO[a.situacao] - ORDEM_SITUACAO[b.situacao] || a.n - b.n),

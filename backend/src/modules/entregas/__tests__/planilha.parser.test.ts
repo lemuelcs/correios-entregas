@@ -49,7 +49,8 @@ describe('planilha.parser', () => {
       '2026-10-02;00055863;25035065;89170288;AD972713337BR;Jaqueline Bertoncelo;11996953670',
     ].join('\n');
     const { linhas, avisos } = lerCsv(csv);
-    expect(avisos).toEqual([]);
+    // O CSV do distrito não traz endereço: as colunas são reconhecidas e sobra só esse aviso.
+    expect(avisos).toEqual(['sem_coluna_endereco']);
     expect(linhas[0]).toMatchObject({ codigo: 'AD972713337BR', nome: 'Jaqueline Bertoncelo', whatsapp: '11996953670', rota: '25035065', carteiro: '89170288' });
   });
 

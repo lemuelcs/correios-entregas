@@ -485,8 +485,15 @@ describe('entregas — saídas do dia', () => {
       expect(denovo.body.resultados.every((r: { jaLiberada?: boolean }) => r.jaLiberada === true)).toBe(true);
       expect(await entregasAvisoQueue.getJobCountByTypes('waiting', 'delayed', 'active', 'completed')).toBe(jobsAntes);
 
-      // Só o supervisor libera; corpo inválido → 400.
-      expect((await liberar(authHeader(await criarGestor()), [idDe['6003']])).status).toBe(403);
+      // A Gestão libera na unidade em foco: sem `unidadeId` → 400; com ela, responde por rota.
+      const gestor = authHeader(await criarGestor());
+      const semUnidade = await liberar(gestor, [idDe['6003']]);
+      expect([semUnidade.status, semUnidade.body.error]).toEqual([400, 'unidade_obrigatoria']);
+      const naUnidade = await request(app).post(`/api/v1/entregas/saidas/liberar?unidadeId=${c.unidade.id}`)
+        .set('Connection', 'close').set(gestor).send({ cargaIds: [idDe['6003']] });
+      expect(naUnidade.status).toBe(200);
+      expect(naUnidade.body.resultados).toEqual([{ rota: '6003', cargaId: idDe['6003'], ok: false, erro: 'sem_carteiro' }]);
+      // Corpo inválido → 400.
       expect((await liberar(c.auth, [])).status).toBe(400);
     });
   });

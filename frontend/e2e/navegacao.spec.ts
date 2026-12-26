@@ -66,8 +66,10 @@ test('E2E-011 — tela de 390 px: menu vira botão, mesmos itens, sem rolagem ho
   for (const caminho of paginas) {
     await page.goto(caminho);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    // Conteúdo carregado (tabelas, prévia, iframe) antes de medir.
-    await expect(page.getByRole('status')).toHaveCount(0);
+    // Conteúdo carregado (tabelas, prévia, iframe) antes de medir. A lista da rota tem um
+    // `status` permanente, o do rastreio: dele se espera o fim da consulta, não o sumiço.
+    await expect(page.getByRole('status').and(page.locator(':not([data-rastreio])'))).toHaveCount(0);
+    await expect(page.locator('[data-rastreio="atualizando"]')).toHaveCount(0);
     await semRolagemHorizontal(page);
   }
 });

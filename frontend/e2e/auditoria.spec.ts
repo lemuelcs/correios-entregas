@@ -266,22 +266,24 @@ test('E2E-022 — Cadastro: busca e páginas de rotas e carteiros', async ({ pag
   await expect(carteiros).toContainText('Renato Alves Costa');
 });
 
-test('E2E-023 — Gestão: carga pela URL explica em vez de mostrar o envio; Atendimento abre sem unidade com um canal', async ({ page }) => {
+test('E2E-023 — Gestão: carga pela URL na unidade em foco, sem envio quando não há unidade; Atendimento abre sem unidade com um canal', async ({ page }) => {
   const c = await cenarioSupervisor();
   await controle('/cenarios/gestor', {});
   await entrarDireto(page, 'gestor@e2e.local', `/entregas/carregar/${c.distritos['D-03'].id}`);
 
-  await expect(page.getByRole('heading', { name: 'O carregamento é feito pelo supervisor da unidade' })).toBeVisible();
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Enviar planilha' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Voltar ao quadro de rotas' }).click();
-  await expect(page).toHaveURL(/\/entregas\/carregar$/);
+  // A Gestão carrega na unidade em foco: a rota vem com os dados dela e o formulário de envio.
+  await expect(page.getByRole('heading', { level: 1, name: 'Águas Claras Sul' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Enviar planilha' })).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(1);
 
-  // Sem unidade em foco: o quadro pede a unidade, mas o Atendimento abre pelo único canal ativo.
+  // Sem unidade em foco: a tela pede a unidade e não oferece o envio.
   const menu = page.getByRole('navigation', { name: 'Menu principal' });
   await menu.getByLabel('Unidade em foco').selectOption('');
   await expect(page.getByText('Escolha a unidade em foco no menu para ver os dados.')).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Enviar planilha' })).toHaveCount(0);
 
+  // O Atendimento abre mesmo assim, pelo único canal ativo.
   await menu.getByRole('link', { name: /^Atendimento/ }).click();
   await expect(page).toHaveURL(/\/entregas\/atendimento$/);
   await expect(page.locator('iframe[title^="Chatwoot"]')).toHaveAttribute('src', /sso_token=/);
